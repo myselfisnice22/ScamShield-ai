@@ -210,7 +210,14 @@ OFFICIAL_DOMAINS = {
     "capitec": ("capitecbank.co.za",),
     "nedbank": ("nedbank.co.za",),
     "standardbank": ("standardbank.co.za",),
+    "netflix": ("netflix.com",),
+    "takealot": ("takealot.com",),
+    "vodacom": ("vodacom.co.za",),
+    "dstv": ("dstv.com", "multichoice.com"),
+    "discovery": ("discovery.co.za",),
 }
+SHORT_LINK_HOSTS = ("bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "cutt.ly", "rb.gy", "shorturl.at",
+                    "tiny.cc", "ow.ly", "rebrand.ly", "t.ly")
 ALL_OFFICIAL = {d for domains in OFFICIAL_DOMAINS.values() for d in domains}
 DOMAIN_BAIT_WORDS = ("login", "signin", "verify", "verification", "secure", "update", "password",
                      "payroll", "wallet", "kyc", "banking", "account")
@@ -332,6 +339,26 @@ def warning_signs_v10(message, urls):
     )) and bool(re.search(r"\b(?:view|download|open|read|access|sign|review)\b", text))
     flags["delivery_fee_link"] = bool(urls) and bool(re.search(r"\b(?:parcel|package|delivery|courier)\b", text)) and bool(
         re.search(r"\b(?:redelivery|delivery|handling|customs|release|clearance)\s+(?:fee|charge)\b", text))
+    hosts = [hostname_for(u) or "" for u in urls]
+    flags["short_link"] = any(h in SHORT_LINK_HOSTS for h in hosts)
+    flags["family_new_number"] = bool(re.search(
+        r"\b(?:hi|hey|hello)?\s*(?:mom|mum|mommy|mummy|ma|mama|dad|daddy|papa|aunty|auntie|uncle|gogo|granny)\b", text
+    )) and bool(re.search(
+        r"\b(?:new number|lost my phone|phone (?:broke|is broken|got stolen|was stolen|fell)|broke my phone|"
+        r"my phone is (?:broken|off|dead)|this is my new|it'?s me|its me|using a friend'?s phone|borrowed (?:a )?phone)\b", text
+    )) and bool(re.search(
+        r"\b(?:send|transfer|pay|e-?wallet|cash ?send|instant money|money|r\s?\d|loan|borrow|airtime)\b", text))
+    flags["prize_link"] = bool(urls) and bool(re.search(
+        r"\b(?:congratulations|congrats|you(?:'ve| have)? won|winner|selected to receive|claim (?:your|now|it)|free (?:iphone|samsung|airtime|data|voucher))\b",
+        text))
+    flags["billing_link"] = bool(urls) and bool(re.search(
+        r"\b(?:subscription|payment|billing|card)\b.{0,40}\b(?:failed|declined|expired|unsuccessful|on hold|suspended|problem)\b"
+        r"|\bupdate (?:your )?(?:payment|billing|card)\b", text))
+    flags["investment_promise"] = bool(re.search(
+        r"\b(?:invest\w*|trading|bitcoin|crypto\w*|forex|stokvel|scheme)\b", text
+    )) and bool(re.search(
+        r"\bguaranteed?\b|\bdouble your\b|\b(?:get|earn|receive|make)\s+r\s?[\d,]+\s+(?:in|within|after)\s+\d+\s+(?:hours?|days?|weeks?)\b"
+        r"|\b\d+\s?x\s+(?:your money|returns?)\b|\b\d{3,}\s?% (?:returns?|profit)\b", text))
     flags["urgency"] = bool(URGENCY.search(text))
     flags["payroll"] = bool(PAYROLL.search(text))
     flags["invoice"] = bool(INVOICE.search(text))
@@ -361,6 +388,16 @@ def warning_signs_v10(message, urls):
         add("hr_lure_link", "Uses an HR topic (dismissal, payslip, bonus...) to get you to open a link.", "medium")
     if flags["delivery_fee_link"]:
         add("delivery_fee_link", "Asks for a delivery or customs fee through a link.", "medium")
+    if flags["family_new_number"]:
+        add("family_new_number", "Claims to be a family member on a new or borrowed phone and asks for money. Call them on the number you already have.", "high")
+    if flags["prize_link"]:
+        add("prize_link", "Says you won something and sends you to a link to claim it.", "medium")
+    if flags["short_link"]:
+        add("short_link", "Uses a shortened link that hides where it really goes.", "medium")
+    if flags["billing_link"]:
+        add("billing_link", "Says a payment or subscription failed and asks you to update card details through a link.", "medium")
+    if flags["investment_promise"]:
+        add("investment_promise", "Promises guaranteed or very fast investment returns. Real investments never guarantee profit.", "high")
     if flags["secrecy"]:
         add("secrecy", "Asks you to keep it secret or not to call. Scammers avoid verification.", "low")
     for code, description, severity in _domain_findings(urls):
@@ -378,6 +415,14 @@ def warning_signs_v10(message, urls):
         add("invoice_fraud_pattern", "Strong invoice-fraud pattern: new bank details plus pressure to pay quickly.", "high")
     if (flags["secrecy"] or confidential) and flags["money_request"]:
         add("secret_payment_pattern", "Strong fraud pattern: a money request combined with secrecy or 'don't call me'.", "high")
+    if flags["family_new_number"]:
+        add("family_impersonation_pattern", "Strong 'Hi Mom' scam pattern: a family member on a new number asking for money.", "high")
+    if flags["prize_link"] and (flags["short_link"] or has_bad_domain):
+        add("prize_phishing_pattern", "Strong prize-scam pattern: a 'you won' message with a hidden or fake link.", "high")
+    if flags["billing_link"] and has_bad_domain:
+        add("billing_phishing_pattern", "Strong phishing pattern: a failed-payment message pointing to a fake website.", "high")
+    if flags["investment_promise"]:
+        add("investment_scam_pattern", "Strong investment-scam pattern: guaranteed or impossible returns.", "high")
     if flags["gift_cards"] and (flags["exec_impersonation"] or flags["secrecy"]):
         add("ceo_fraud_pattern", "Strong 'CEO fraud' pattern: a boss asking for gift cards under pressure.", "high")
     return findings
@@ -389,6 +434,8 @@ STRONG_CODES = {
     "phishing_link_pattern", "payroll_diversion_pattern", "invoice_fraud_pattern",
     "secret_payment_pattern", "ceo_fraud_pattern", "job_fee", "pay_to_avoid_action",
     "release_fee",                                                     # Experiment 10
+    "family_impersonation_pattern", "prize_phishing_pattern",          # Dec 2026 additions
+    "billing_phishing_pattern", "investment_scam_pattern",
 }
 
 

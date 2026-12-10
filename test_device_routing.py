@@ -59,7 +59,7 @@ class TestFrontDoor(unittest.TestCase):
         return app
 
     def is_phone_version(self, app):
-        return any("Mobile Edition" in c.value for c in app.caption)
+        return any("Free scam checker" in c.value for c in app.caption)
 
     def is_web_version(self, app):
         return any("Is that message a scam?" in str(m.value) for m in app.markdown)

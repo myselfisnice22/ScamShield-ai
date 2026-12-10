@@ -465,7 +465,7 @@ class TestStreamlitApp(unittest.TestCase):
 
     def test_app_loads(self):
         app = self.run_app()
-        self.assertTrue(any("Experiment 10" in c.value for c in app.caption))
+        self.assertTrue(any("Free scam checker" in c.value for c in app.caption))
 
     def test_text_scan_shows_verdict_source(self):
         app = self.run_app()

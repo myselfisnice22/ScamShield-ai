@@ -22,6 +22,11 @@ from urllib.parse import urlsplit
 from experiment_v7 import predict_v7
 
 URL_PATTERN = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']+")
+# Links typed without http:// or www. (e.g. "bit.ly/abc", "post-redeliver.info/pay").
+BARE_DOMAIN_PATTERN = re.compile(
+    r"(?i)(?<![@\w./-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"(?:com|net|org|info|biz|co\.za|org\.za|za|ly|gd|co|io|me|xyz|top|site|online|click|link|app|shop|live|vip|cc|at)"
+    r"(?![\w-])(?:/[^\s<>\"']*)?")
 
 # These domains are shared hosting/shortening services, not automatically malicious.
 HOSTING_SUFFIXES = ("web.core.windows.net", "pages.dev", "github.io", "netlify.app", "vercel.app")
@@ -37,6 +42,10 @@ def extract_urls(message):
     for match in URL_PATTERN.finditer(message):
         raw = match.group().rstrip('.,;:!?)]}')
         if raw and raw not in result:
+            result.append(raw)
+    for match in BARE_DOMAIN_PATTERN.finditer(message):
+        raw = match.group().rstrip('.,;:!?)]}')
+        if raw and not any(raw in found for found in result):
             result.append(raw)
     return result
 

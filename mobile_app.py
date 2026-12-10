@@ -43,7 +43,7 @@ ui.apply_theme("mobile")
 
 def show_header():
     ui.html(ui.mobile_hero())
-    st.caption("Mobile Edition | Experiment 10")
+    st.caption("Free scam checker for SMS, WhatsApp and email")
 
 
 require_sign_in(header=show_header,
